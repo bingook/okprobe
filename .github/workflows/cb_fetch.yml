@@ -1,0 +1,58 @@
+name: cbfetch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "run tag"
+        required: false
+        default: "r1"
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch centralbank loan pages
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -uo pipefail
+          H="https://www.centralbank.co.kr"
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          mkdir -p cbout
+          : > cbout/manifest.txt
+          fetch() {
+            local url="$1" fn="$2"
+            if curl -sS -m 40 -A "$UA" -o "cbout/$fn" -w "%{http_code} %{size_download}" 2>cbout/err.txt > cbout/code.txt; then
+              local code; code=$(cat cbout/code.txt)
+              echo "$fn $code $(wc -c < "cbout/$fn")B  $url" | tee -a cbout/manifest.txt
+            else
+              echo "$fn FAIL $(cat cbout/err.txt)  $url" | tee -a cbout/manifest.txt
+            fi
+          }
+          fetch "$H/main_act.do" main_act.html
+          for p in LonInqyDtrn0200 LonInfoInfo0100 LonQudiSetp0100 LonIrclAppl0100 LonWileAppl0100 LonCaiq0100; do
+            fetch "$H/$p.act" "$p.act.html"
+          done
+          fetch "$H/js//jex/ibspt/lon/LonUtilJS.js" LonUtilJS.js
+          grep -rhoE '(src|href)="[^"]*\.js[^"]*"' cbout/*.act.html 2>/dev/null | sed -E 's/^[a-z]+="//;s/"$//' | sort -u > cbout/jslist.txt || true
+          i=0
+          while read -r j; do
+            i=$((i+1)); [ "$i" -gt 40 ] && break
+            case "$j" in
+              http*) u="$j";;
+              /*) u="$H$j";;
+              *) u="$H/$j";;
+            esac
+            base=$(basename "$j" | sed 's/[?].*//')
+            fetch "$u" "js_${i}_${base}"
+          done < cbout/jslist.txt
+          echo "=== MANIFEST ==="
+          cat cbout/manifest.txt
+          git config user.email cb@bot
+          git config user.name cbfetch
+          git add cbout
+          git commit -m "cb fetch ${TAG:-r} $(date -u +%s)" || echo "nothing to commit"
+          git push
