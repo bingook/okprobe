@@ -1,0 +1,63 @@
+name: cbwaf2
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "run tag"
+        required: false
+        default: "w2"
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: HTTP-path probe + capture loan JS
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -uo pipefail
+          H="https://www.centralbank.co.kr"
+          HH="http://www.centralbank.co.kr"
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          mkdir -p cbout
+          echo "=== EGRESS IP (from WAF block page) ==="
+          curl -sS -m 20 -A "$UA" "$H/main_act.do" 2>/dev/null | grep -oiE 'Detect client IP[^<]*<[^>]*>[^<]*' | head -1
+          curl -sS -m 15 "https://ifconfig.me" 2>/dev/null; echo " (ifconfig.me)"
+          echo
+          echo "=== HTTP 302 redirect target ==="
+          curl -sS -m 20 -A "$UA" -D - -o /dev/null "$HH/main_act.do" 2>/dev/null | grep -i '^location:'
+          echo
+          echo "=== loan JS over HTTP (port 80) ==="
+          for j in \
+            "/js/jexjs/jex.js" \
+            "/js//jex/ibspt/lon/LonUtilJS.js" \
+            "/js/jex/ibspt/lon/info/LonInfoInfo0100.js" \
+            "/js/scrp/lon/lonScrp.js" \
+            "/js/jex/ibspt/comm/FSButil.js" \
+            "/js/jex/ibspt/comm/FSBcomm.js" ; do
+            base=$(basename "$j" | sed 's/[?].*//')
+            code=$(curl -sS -m 30 -A "$UA" -o "cbout/$base" -w "%{http_code}" "$HH$j" 2>/dev/null) || code="FAIL"
+            size=$(wc -c < "cbout/$base" 2>/dev/null || echo 0)
+            first=$(head -c 60 "cbout/$base" 2>/dev/null | tr '\n' ' ')
+            # is it real JS?
+            if [ "$code" = "200" ] && [ "$size" -gt 500 ] && grep -qiE 'function|var |JEX|=>' "cbout/$base" 2>/dev/null; then
+              verdict="REAL-JS"
+            elif [ "$code" = "301" ] || [ "$code" = "302" ]; then
+              verdict="REDIRECT"
+            elif grep -qiE 'web firewall|security polic' "cbout/$base" 2>/dev/null; then
+              verdict="WAF-BLOCK"
+            else
+              verdict="http$code"
+            fi
+            printf "%-22s %-10s %sB  %s\n" "$base" "$verdict" "$size" "$HH$j"
+          done
+          echo
+          echo "=== sizes in cbout ==="
+          ls -la cbout/ 2>/dev/null
+          git config user.email cb@bot; git config user.name cbfetch
+          git add cbout 2>/dev/null
+          git commit -m "cbwaf2 $TAG $(date -u +%s)" 2>/dev/null || echo "nothing to commit"
+          git push 2>/dev/null || echo "push failed"
