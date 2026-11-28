@@ -25,7 +25,7 @@ jobs:
           : > cbout/manifest.txt
           fetch() {
             local url="$1" fn="$2"
-            if curl -sS -m 40 -A "$UA" -o "cbout/$fn" -w "%{http_code} %{size_download}" 2>cbout/err.txt > cbout/code.txt; then
+            if curl -sS -m 40 -A "$UA" -o "cbout/$fn" -w "%{http_code} %{size_download}" "$url" 2>cbout/err.txt > cbout/code.txt; then
               local code; code=$(cat cbout/code.txt)
               echo "$fn $code $(wc -c < "cbout/$fn")B  $url" | tee -a cbout/manifest.txt
             else
