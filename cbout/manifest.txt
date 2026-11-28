@@ -1,16 +1,8 @@
-main_act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/main_act.do
-LonInqyDtrn0200.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonInqyDtrn0200.act
-LonInfoInfo0100.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonInfoInfo0100.act
-LonQudiSetp0100.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonQudiSetp0100.act
-LonIrclAppl0100.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonIrclAppl0100.act
-LonWileAppl0100.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonWileAppl0100.act
-LonCaiq0100.act.html FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/LonCaiq0100.act
-LonUtilJS.js FAIL curl: (2) no URL specified
-curl: try 'curl --help' or 'curl --manual' for more information  https://www.centralbank.co.kr/js//jex/ibspt/lon/LonUtilJS.js
+main_act.html 200 384 384B  https://www.centralbank.co.kr/main_act.do
+LonInqyDtrn0200.act.html 200 392 392B  https://www.centralbank.co.kr/LonInqyDtrn0200.act
+LonInfoInfo0100.act.html 200 392 392B  https://www.centralbank.co.kr/LonInfoInfo0100.act
+LonQudiSetp0100.act.html 200 392 392B  https://www.centralbank.co.kr/LonQudiSetp0100.act
+LonIrclAppl0100.act.html 200 392 392B  https://www.centralbank.co.kr/LonIrclAppl0100.act
+LonWileAppl0100.act.html 200 392 392B  https://www.centralbank.co.kr/LonWileAppl0100.act
+LonCaiq0100.act.html 200 388 388B  https://www.centralbank.co.kr/LonCaiq0100.act
+LonUtilJS.js 200 403 403B  https://www.centralbank.co.kr/js//jex/ibspt/lon/LonUtilJS.js
