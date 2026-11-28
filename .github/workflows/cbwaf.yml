@@ -1,0 +1,62 @@
+name: cbwaf
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "run tag"
+        required: false
+        default: "w1"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: WAF probe
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -uo pipefail
+          H="https://www.centralbank.co.kr"
+          FULLUA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          echo "=== EGRESS IP ==="
+          curl -sS -m 15 "https://api.ipify.org" 2>/dev/null; echo
+          echo
+          # probe: path | label
+          probe() {
+            local url="$1" label="$2" hdrs="$3"
+            local out code size
+            out=$(curl -sS -m 30 -A "$FULLUA" $hdrs -o /tmp/pb -w "%{http_code}" "$url" 2>/tmp/pbe) || { echo "$label  CURLFAIL $(cat /tmp/pbe)"; return; }
+            code=$out
+            size=$(wc -c < /tmp/pb)
+            # detect WAF block page
+            if grep -qiE 'web firewall|security polic|blocked' /tmp/pb 2>/dev/null; then
+              verdict="WAF-BLOCK"
+            elif [ "$code" = "200" ] && [ "$size" -gt 800 ]; then
+              verdict="REAL"
+            elif [ "$code" = "200" ]; then
+              verdict="200-small($size)"
+            else
+              verdict="http$code"
+            fi
+            printf "%-22s %-12s %sB  %s\n" "$label" "$verdict" "$size" "$url"
+          }
+          echo "=== PROBE: minimal headers (UA only) ==="
+          probe "$H/robots.txt" "robots" ""
+          probe "$H/favicon.ico" "favicon" ""
+          probe "$H/main_act.do" "main_act.do" ""
+          probe "$H/js/jexjs/jex.js" "jex.js" ""
+          probe "$H/js//jex/ibspt/lon/LonUtilJS.js" "LonUtilJS.js" ""
+          echo
+          echo "=== PROBE: full Chrome headers ==="
+          FULL='-H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" -H "Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7" -H "Sec-Fetch-Dest: document" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-Site: none" -H "Sec-Fetch-User: ?1" -H "Upgrade-Insecure-Requests: 1" -H "sec-ch-ua: \"Not_A Brand\";v=\"8\", \"Chromium\";v=\"120\", \"Google Chrome\";v=\"120\"" -H "sec-ch-ua-mobile: ?0" -H "sec-ch-ua-platform: \"Windows\""'
+          probe "$H/robots.txt" "robots(full)" "$FULL"
+          probe "$H/main_act.do" "main_act.do(full)" "$FULL"
+          probe "$H/js/jexjs/jex.js" "jex.js(full)" "$FULL"
+          probe "$H/js//jex/ibspt/lon/LonUtilJS.js" "LonUtilJS(full)" "$FULL"
+          echo
+          echo "=== PROBE: HTTP (not HTTPS) ==="
+          probe "http://www.centralbank.co.kr/main_act.do" "main_act(http)" ""
+          echo
+          echo "=== DONE $TAG ==="
